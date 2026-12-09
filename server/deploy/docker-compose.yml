@@ -1,0 +1,35 @@
+# Déploiement : serveur ClaudeSync + Caddy (HTTPS automatique Let's Encrypt).
+# Lancer depuis server/deploy/ :  docker compose up -d --build
+services:
+  server:
+    build:
+      context: ../..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      DB_PATH: /data/claudesync.db
+    volumes:
+      - claudesync-data:/data
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Définissez DOMAIN dans server/deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - server
+
+volumes:
+  claudesync-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,148 @@
+name: Build & test ClaudeSync
+
+# À chaque envoi : tests serveur, compilation Windows + Linux, puis AUTO-TEST de
+# l'application compilée sur de vraies machines Windows et Linux, connectée à un
+# vrai serveur. Sur un tag vX.Y.Z : publication d'une Release (utilisée par les mises à jour auto).
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  server:
+    name: Serveur — tests unitaires et d'intégration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+        working-directory: server
+      - run: npm test
+        working-directory: server
+
+  desktop:
+    name: Application — ${{ matrix.os }}
+    needs: server
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win --x64
+            unpacked: dist/win-unpacked/ClaudeSync.exe
+          - os: ubuntu-latest
+            target: --linux --x64
+            unpacked: dist/linux-unpacked/claudesync
+    runs-on: ${{ matrix.os }}
+    env:
+      JWT_SECRET: ci-only-secret-0123456789abcdefghijklmnopqrstuvwxyz
+      DB_PATH: ${{ github.workspace }}/ci-data/claudesync.db
+      PORT: 3000
+      CLAUDESYNC_PASSWORD: motdepasse-de-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Outils Linux (RPM, écran virtuel)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm xvfb
+
+      - name: Serveur de test
+        working-directory: server
+        run: |
+          npm install --omit=dev
+          npm run user -- add testeur "Testeur CI"
+          node src/index.js > ../server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/health && break; sleep 1; done
+
+      - name: Dépendances de l'application
+        working-directory: desktop
+        run: npm install
+
+      - name: Tests de la logique client
+        working-directory: desktop
+        run: npm test
+
+      - name: Compilation des installateurs
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          npm run shared && npx electron-builder ${{ matrix.target }} --publish never
+          -c.publish.owner=${{ github.repository_owner }}
+          -c.publish.repo=${{ github.event.repository.name }}
+
+      - name: Auto-test de l'application compilée (Linux)
+        if: runner.os == 'Linux'
+        working-directory: desktop
+        env:
+          XDG_CONFIG_HOME: ${{ runner.temp }}/xdg
+          CLAUDESYNC_SMOKE_REPORT: ${{ runner.temp }}/smoke-report.json
+          CLAUDESYNC_SMOKE_SERVER: http://127.0.0.1:3000
+          CLAUDESYNC_SMOKE_USER: testeur
+          CLAUDESYNC_SMOKE_PASS: motdepasse-de-test
+        # --no-sandbox : uniquement pour la CI (AppArmor d'Ubuntu 24.04 bloque le bac à sable non installé)
+        run: timeout 180 xvfb-run -a ${{ matrix.unpacked }} --smoke-test --no-sandbox
+
+      - name: Auto-test de l'application compilée (Windows)
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        shell: pwsh
+        env:
+          CLAUDESYNC_SMOKE_REPORT: ${{ runner.temp }}\smoke-report.json
+          CLAUDESYNC_SMOKE_SERVER: http://127.0.0.1:3000
+          CLAUDESYNC_SMOKE_USER: testeur
+          CLAUDESYNC_SMOKE_PASS: motdepasse-de-test
+        run: |
+          $p = Start-Process -FilePath "${{ matrix.unpacked }}" -ArgumentList "--smoke-test" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "Délai dépassé" }
+          exit $p.ExitCode
+
+      - name: Rapport d'auto-test
+        if: always()
+        run: |
+          echo "### Auto-test ${{ runner.os }}" >> "$GITHUB_STEP_SUMMARY"
+          node -e '
+            const r = require(process.argv[1]);
+            for (const t of r.results) console.log(`${t.ok ? "✅" : "❌"} ${t.name}${t.error ? " — " + t.error : ""}`);
+            console.log(r.ok ? "\nSUCCÈS" : "\nÉCHEC");
+          ' "${{ runner.temp }}/smoke-report.json" | tee -a "$GITHUB_STEP_SUMMARY" || echo "Aucun rapport produit" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: cat server.log || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeSync-${{ runner.os }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.msi
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+            desktop/dist/*.rpm
+          if-no-files-found: error
+
+      - name: Publication de la Release (tag uniquement, après auto-test réussi)
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          npx electron-builder ${{ matrix.target }} --publish always
+          -c.publish.owner=${{ github.repository_owner }}
+          -c.publish.repo=${{ github.event.repository.name }}

@@ -1,0 +1,19 @@
+# Alternative sans Docker (systemd). Copier dans /etc/systemd/system/ puis :
+#   sudo systemctl daemon-reload && sudo systemctl enable --now claudesync
+[Unit]
+Description=ClaudeSync server
+After=network-online.target
+
+[Service]
+Type=simple
+User=claudesync
+WorkingDirectory=/opt/claudesync/server
+ExecStart=/usr/bin/node src/index.js
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

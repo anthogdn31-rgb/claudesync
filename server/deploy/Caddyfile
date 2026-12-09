@@ -1,0 +1,6 @@
+# Caddy obtient et renouvelle seul le certificat HTTPS pour {$DOMAIN}.
+# Les WebSockets (Socket.IO) sont relayés automatiquement.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy server:3000
+}

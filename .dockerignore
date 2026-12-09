@@ -1,0 +1,8 @@
+**/node_modules
+.git
+.github
+desktop
+docs
+**/data
+**/.env
+*.zip

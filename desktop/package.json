@@ -1,0 +1,108 @@
+{
+  "name": "claudesync",
+  "productName": "ClaudeSync",
+  "version": "1.4.0",
+  "description": "Coordination en temps réel de l'accès à Claude entre plusieurs postes (Windows et Linux)",
+  "author": {
+    "name": "Anthony Godin",
+    "email": "contact@claudesync.local"
+  },
+  "homepage": "https://github.com/votre-compte/claudesync",
+  "license": "MIT",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "shared": "node scripts/copy-shared.js",
+    "start": "npm run shared && electron .",
+    "smoke": "npm run shared && electron . --smoke-test",
+    "dist:win": "npm run shared && electron-builder --win --x64",
+    "dist:linux": "npm run shared && electron-builder --linux --x64",
+    "dist": "npm run shared && electron-builder",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "fr.claudesync.app",
+    "productName": "ClaudeSync",
+    "copyright": "© 2026 Anthony Godin",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "artifactName": "${productName}-${version}-${arch}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "msi",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ClaudeSync",
+      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "msi": {
+      "oneClick": false,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm"
+      ],
+      "icon": "build/icons",
+      "category": "Utility",
+      "executableName": "claudesync",
+      "synopsis": "Coordination de l'accès à Claude",
+      "maintainer": "Anthony Godin <contact@claudesync.local>",
+      "desktop": {
+        "entry": {
+          "Name": "ClaudeSync",
+          "Comment": "Coordination de l'accès à Claude",
+          "StartupWMClass": "ClaudeSync"
+        }
+      }
+    },
+    "rpm": {
+      "fpm": [
+        "--rpm-rpmbuild-define=_build_id_links none"
+      ]
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "VOTRE_COMPTE_GITHUB",
+      "repo": "claudesync",
+      "releaseType": "release"
+    }
+  }
+}
