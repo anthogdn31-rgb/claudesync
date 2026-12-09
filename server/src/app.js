@@ -5,7 +5,7 @@ const { Store } = require('./db');
 const { SessionManager } = require('./sessionManager');
 const { attachSocket } = require('./socket');
 const { verifyPassword, DUMMY_HASH, signToken, verifyToken, LoginLimiter } = require('./auth');
-const { PROTOCOL_VERSION } = require('../../shared/protocol');
+const { PROTOCOL_VERSION } = require('./shared/protocol');
 
 /** Journal console horodaté (lisible avec `docker compose logs`). */
 const consoleLogger = {

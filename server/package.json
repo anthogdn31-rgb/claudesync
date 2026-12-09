@@ -11,6 +11,8 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "user": "node src/cli.js",
+    "shared": "node scripts/copy-shared.js",
+    "pretest": "node scripts/copy-shared.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

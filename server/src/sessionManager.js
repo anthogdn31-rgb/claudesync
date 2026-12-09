@@ -6,7 +6,7 @@ const {
   ReleaseReason,
   NoticeType,
   ErrorCode,
-} = require('../../shared/protocol');
+} = require('./shared/protocol');
 
 class SessionError extends Error {
   constructor(code, message) {

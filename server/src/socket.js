@@ -1,6 +1,6 @@
 'use strict';
 const { Server } = require('socket.io');
-const { Events, ErrorCode, PROTOCOL_VERSION } = require('../../shared/protocol');
+const { Events, ErrorCode, PROTOCOL_VERSION } = require('./shared/protocol');
 const { verifyToken } = require('./auth');
 
 /**
