@@ -3,8 +3,8 @@
 services:
   server:
     build:
-      context: ..
-      dockerfile: Dockerfile
+      context: ../..
+      dockerfile: server/Dockerfile
     restart: unless-stopped
     env_file: ../.env
     environment:
